@@ -28,6 +28,18 @@ export function App({ runtime }: { runtime: Runtime }) {
     setId(next);
     history.replaceState(null, '', `#/place/${next}`);
   }, []);
+  /** A pick on the map moves focus to the place it opened, scrolling only when the ticket is out of view. */
+  const reveal = useCallback((next: number) => {
+    select(next);
+    requestAnimationFrame(() => {
+      const heading = document.getElementById('place-title');
+      const viewer = heading?.closest('.viewer');
+      if (!heading || !viewer) return;
+      heading.focus({ preventScroll: true });
+      const { top } = heading.getBoundingClientRect();
+      if (top < 0 || top > innerHeight - 80) viewer.scrollIntoView({ block: 'start' });
+    });
+  }, [select]);
   useEffect(() => {
     const onHash = () => setId(fromHash());
     addEventListener('hashchange', onHash);
@@ -65,8 +77,8 @@ export function App({ runtime }: { runtime: Runtime }) {
             error={place.isError ? describeError(place.error, network.name) : null} onRetry={() => void place.refetch()} />
           <ActionStatus runtime={runtime} claims={false} />
         </div>
-        <PlaceMap release={release.data} selected={id} onSelect={select} />
-        <Deployment runtime={runtime} release={release.data} />
+        <PlaceMap release={release.data} failed={release.isError} selected={id} onSelect={reveal} />
+        <Deployment runtime={runtime} release={release.data} failed={release.isError} />
       </main>
     </ActionsProvider>
   );

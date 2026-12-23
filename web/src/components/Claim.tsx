@@ -6,7 +6,7 @@ import { type Standing, count, shortAddress } from '../lib/place';
 import type { AccountState, Release } from '../lib/reads';
 import type { Switching } from './Wallet';
 import { ActionStatus } from './ActionStatus';
-import { External } from './ui';
+import { External, staleNote } from './ui';
 
 const VERDICT: Record<Standing, string> = {
   ready: 'You can claim one place.',
@@ -35,10 +35,13 @@ export function Claim({ runtime, release, releaseFailed, account, accountFailed,
     const left = next === undefined ? null : group.last - next + 1;
     const standing = ready ? account?.standing[key] : undefined;
     const mine = busy && action?.request.kind === 'claim' && action.request.group === key;
-    const verdict = !ready ? null : standing ? VERDICT[standing]
-      : accountFailed ? 'Eligibility could not be read. Retrying…' : 'Checking eligibility…';
-    // Disconnected, the button opens the wallet list. Connected, it can only send once every check has passed.
-    const enabled = isConnected ? ready && !!release?.trusted && standing === 'ready' && !busy : !untrusted;
+    const verdict = !ready ? null
+      : standing ? (accountFailed ? `Last checked: ${VERDICT[standing]} Refresh failed; retrying.` : VERDICT[standing])
+        : accountFailed ? 'Eligibility could not be read. Retrying…' : 'Checking eligibility…';
+    // Disconnected, the button opens the wallet list. Connected, it can only send once every check has passed
+    // on the latest read: a failed refresh leaves the last numbers up but not the action.
+    const fresh = !releaseFailed && !accountFailed;
+    const enabled = isConnected ? ready && fresh && !!release?.trusted && standing === 'ready' && !busy : !untrusted;
     return (
       <li key={key} className={`group ${key}`}>
         <h3>{group.label}</h3>
@@ -59,7 +62,12 @@ export function Claim({ runtime, release, releaseFailed, account, accountFailed,
   return (
     <section className="claim" aria-label="Claim a place">
       <ul className="groups">{(Object.keys(GROUPS) as GroupKey[]).map(row)}</ul>
-      {releaseFailed && !release && <p className="alert" role="alert">Unable to reach {network.name}. Check your connection. This page retries by itself.</p>}
+      {members.length === 1 && (!ready || unlisted) && (
+        <p className="notice">Only <span className="mono break">{getAddress(members[0]!)}</span> can claim, once per group. Anyone can verify a place.</p>
+      )}
+      {releaseFailed && (release
+        ? <p className="alert" role="alert">{staleNote(release.block)}</p>
+        : <p className="alert" role="alert">Unable to reach {network.name}. Check your connection. This page retries by itself.</p>)}
       {untrusted && <p className="alert" role="alert">The live contract does not match this release, so claims are off. See Deployment below.</p>}
       {wrongChain && (
         <div className="notice">
@@ -67,9 +75,6 @@ export function Claim({ runtime, release, releaseFailed, account, accountFailed,
           {switching.error && <p className="alert" role="alert">{switching.error}</p>}
           <button type="button" className="quiet" onClick={() => disconnect({})}>Disconnect</button>
         </div>
-      )}
-      {ready && unlisted && members.length === 1 && (
-        <p className="notice">This test release lists one wallet, {shortAddress(getAddress(members[0]!))}, in both groups. Any wallet can look up and verify places.</p>
       )}
       {ready && account && !unlisted && account.balance === 0n && (
         <p className="notice">This wallet holds no {network.name} ETH for gas. <External href={network.faucets[0]!}>Get test ETH from a faucet</External></p>

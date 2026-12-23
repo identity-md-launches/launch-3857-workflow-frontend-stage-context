@@ -11,6 +11,8 @@ import { type PlaceState, readPlace, readRelease } from './lib/reads';
 export type Action =
   | { phase: 'checking' | 'wallet'; request: Request }
   | { phase: 'pending'; request: Request; hash: Hex; slow: boolean }
+  /** Mined, with its outcome read from the receipt. The place's SHA-256 receipt is still being checked. */
+  | { phase: 'verifying'; request: Request; hash: Hex; message: string }
   | { phase: 'done'; request: Request; hash: Hex; message: string; place: PlaceState | null }
   | { phase: 'failed'; request: Request; hash?: Hex; message: string };
 
@@ -63,12 +65,15 @@ export function ActionsProvider({ runtime, onPlace, children }: { runtime: Runti
           setAction({ phase: 'pending', request, hash, slow: false });
         },
       });
-      store.set(storageKey(runtime), null);
       if (cancelled) throw new PageError('You cancelled the transaction in your wallet, so nothing changed.');
       const { id, message } = outcome(runtime, item, receipt);
-      // The receipt has already settled the outcome. A failed read only loses the extra check.
-      const place = await readPlace(client, runtime, id, receipt.blockNumber).catch(() => null);
+      // The receipt has settled the outcome, so show it now. The pending record stays until the check below
+      // ends: a reload meanwhile reads the same receipt again instead of losing the result.
       onPlace(id);
+      setAction({ phase: 'verifying', request, hash, message });
+      // A failed read only loses the extra check, never the result.
+      const place = await readPlace(client, runtime, id, receipt.blockNumber).catch(() => null);
+      store.set(storageKey(runtime), null);
       setAction({ phase: 'done', request, hash, message, place });
     } catch (error) {
       if (!(error instanceof PageError)) {
@@ -76,6 +81,7 @@ export function ActionsProvider({ runtime, onPlace, children }: { runtime: Runti
         setAction({ phase: 'pending', request, hash, slow: true });
         return;
       }
+      store.set(storageKey(runtime), null);
       setAction({ phase: 'failed', request, hash, message: error.message });
     }
     locked.current = false;
@@ -118,7 +124,7 @@ export function ActionsProvider({ runtime, onPlace, children }: { runtime: Runti
 
   const value = useMemo<Actions>(() => ({
     action, run,
-    busy: action?.phase === 'checking' || action?.phase === 'wallet' || action?.phase === 'pending',
+    busy: action?.phase === 'checking' || action?.phase === 'wallet' || action?.phase === 'pending' || action?.phase === 'verifying',
     resume() { if (sent.current) void track(sent.current); },
     /** Stops watching here. A transaction that was sent continues on chain. */
     dismiss() {

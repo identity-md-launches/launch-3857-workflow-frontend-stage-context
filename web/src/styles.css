@@ -42,6 +42,7 @@
   --group-individual-soft: var(--teal-200);
   --group-organisation: var(--violet-700);
   --group-organisation-soft: var(--violet-200);
+  --map-unknown: var(--green-100);
   /* Type */
   --sans: 'Schibsted Grotesk', system-ui, sans-serif;
   --mono: 'DM Mono', ui-monospace, monospace;
@@ -127,7 +128,7 @@ main > * { min-width: 0; }
 .notice, .status { background: var(--bg-muted); border-radius: var(--radius-panel); padding: 12px 14px; overflow-wrap: anywhere; }
 .notice { font-size: var(--type-small); }
 div.notice, .status { display: grid; gap: 8px; justify-items: start; }
-.status.done { background: var(--highlight); }
+.status.verifying, .status.done { background: var(--highlight); }
 .status.failed { background: var(--danger-bg); color: var(--danger); }
 .status .quiet { border-color: currentColor; color: inherit; }
 .status-region:empty { position: absolute; }
@@ -148,7 +149,7 @@ dl { display: grid; gap: 8px; }
 dl > div { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 4px 12px; align-items: center; min-height: 32px; }
 dt { color: var(--text-muted); font-size: var(--type-small); }
 .address { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.address a { padding-block: 4px; }
+.address a { min-width: 0; padding-block: 4px; }
 .proof { display: grid; gap: 8px; }
 .bars { display: block; width: 100%; height: 60px; fill: var(--action); }
 .bars .lower { fill: var(--border-control); }
@@ -195,6 +196,8 @@ pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.
 @media (max-width: 30rem) {
   .group { grid-template-columns: minmax(0, 1fr); }
   .group button { grid-column: 1; grid-row: auto; margin-block-start: 8px; }
+  /* A full address takes the row's width under its label, with Copy below it */
+  dl > div:has(.address) { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
 @media (max-width: 22rem) {
   .chain { display: none; }

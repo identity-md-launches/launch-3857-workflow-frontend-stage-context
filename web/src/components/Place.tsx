@@ -71,7 +71,7 @@ export function PlaceTicket({ runtime, id, place, error, onRetry }: {
   return (
     <article className="ticket" aria-labelledby="place-title" aria-busy={!place && !error}>
       <div className="ticket-head">
-        <h2 id="place-title">Place #{id}</h2>
+        <h2 id="place-title" tabIndex={-1}>Place #{id}</h2>
         {place && <p>$PLACE {place.receipt.metadata.place_value}</p>}
       </div>
       {!place && !error && <p className="ticket-wait" role="status">Reading place #{id} from {name}…</p>}

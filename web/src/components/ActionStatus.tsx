@@ -21,6 +21,7 @@ export function ActionStatus({ runtime, claims }: { runtime: Runtime; claims: bo
           {action.phase === 'pending' && (action.slow
             ? <p><strong>Still waiting.</strong> No receipt could be read yet for your {SUBJECT[action.request.kind]}. It may still be mined.</p>
             : <p><strong>Transaction sent.</strong> Waiting for {name} to mine it.</p>)}
+          {action.phase === 'verifying' && <p><strong>{action.message}.</strong> Verifying its SHA-256 receipt…</p>}
           {action.phase === 'done' && (
             <>
               <p><strong>{action.message}.</strong></p>
@@ -30,11 +31,11 @@ export function ActionStatus({ runtime, claims }: { runtime: Runtime; claims: bo
             </>
           )}
           {action.phase === 'failed' && <p>{action.message}</p>}
-          {(action.phase === 'pending' || action.phase === 'done' || action.phase === 'failed') && (
+          {(action.phase === 'pending' || action.phase === 'verifying' || action.phase === 'done' || action.phase === 'failed') && (
             <div className="row">
               {action.hash && <External href={`${explorer}/tx/${action.hash}`}>View transaction</External>}
               {action.phase === 'pending' && action.slow && <button type="button" className="quiet" onClick={resume}>Check again</button>}
-              {(action.phase !== 'pending' || action.slow) && (
+              {(action.phase === 'done' || action.phase === 'failed' || (action.phase === 'pending' && action.slow)) && (
                 <button type="button" className="quiet" onClick={dismiss}>{action.phase === 'pending' ? 'Stop waiting' : 'Dismiss'}</button>
               )}
             </div>

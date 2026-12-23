@@ -64,13 +64,16 @@ async function open({ account = null, chainId = site.chainId, knowsChain = true,
   context.setDefaultTimeout(15_000);
   const page = await context.newPage();
   const wallet = { account, chainId, knowsChain, authorized: false, reject: false, hijack: null, calls: [], gas: [] };
+  const net = { rpc, hold: null, released: null };
   const errors = [];
   page.on('pageerror', (error) => errors.push(`pageerror ${error.message}`));
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
   await page.route((url) => url.origin !== new URL(base).origin, async (route) => {
     const url = route.request().url().replace(/\/$/, '');
     const index = site.network.rpcUrls.indexOf(url);
-    if (index < 0 || rpc === 'down' || (rpc === 'first-down' && index === 0)) return route.abort();
+    if (index < 0 || net.rpc === 'down' || (net.rpc === 'first-down' && index === 0)) return route.abort();
+    const body = route.request().postData() ?? '';
+    if (net.hold && body.includes('"eth_call"') && body.includes(net.hold)) await net.released;
     const response = await fetch(anvilUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: route.request().postData() });
     return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: await response.text() });
   });
@@ -126,7 +129,9 @@ async function open({ account = null, chainId = site.chainId, knowsChain = true,
   await page.goto(base + hash);
   const button = (name) => page.getByRole('button', { name, exact: true });
   return {
-    page, wallet, errors, button,
+    page, wallet, errors, button, net,
+    hold(word) { let release; net.released = new Promise((r) => { release = r; }); net.hold = word; return () => { net.hold = null; release(); }; },
+    pending: () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('pst.pending.')).length),
     sees: (text, timeout = 15_000) => page.getByText(text).filter({ visible: true }).first().waitFor({ timeout }),
     connect: async () => { await button('Connect wallet').click(); await button('Test Wallet').click(); await page.locator('dialog[open]').waitFor({ state: 'detached' }).catch(() => {}); },
     shot: (name, fullPage = false) => shots && page.screenshot({ path: join(shots, `${name}.png`), fullPage }),
@@ -146,12 +151,32 @@ const tests = {
     const t = await open();
     await t.sees('Receipt verified');
     await t.sees('$PLACE 1');
+    await t.sees('Only 0x4e0fA57Bde726079356537E2F34d671E9F41ADbc can claim, once per group. Anyone can verify a place.');
+    await t.page.getByRole('link', { name: `Holder ${FOUNDER} on Etherscan`, exact: true }).waitFor();
+    await t.sees(FOUNDER);
+    await t.page.getByRole('link', { name: new RegExp(`^Contract ${site.contracts[0].address} on Etherscan$`, 'i') }).waitFor();
     const [download] = await Promise.all([t.page.waitForEvent('download'), t.page.getByRole('link', { name: 'Download original JSON' }).click()]);
     const digest = createHash('sha256').update(readFileSync(await download.path())).digest('hex');
     assert.equal(download.suggestedFilename(), 'place-1.json');
     const data = encodeFunctionData({ abi: parseAbi(['function receiptOf(uint256) view returns (bytes32)']), args: [1n] });
     assert.equal(`0x${digest}`, await chain('eth_call', [{ to: place, data }, 'latest']));
     assert.equal(digest, await t.page.locator('.digests dd').nth(1).textContent());
+    await t.page.getByLabel(/Place ID/).fill('2');
+    await t.button('Look up').click();
+    await t.sees('Place #2');
+    await t.sees('Receipt verified');
+    await t.page.getByLabel(/Place ID/).fill('1');
+    await t.button('Look up').click();
+    await t.sees('Place #1');
+    await t.button('Copy SHA-256').click();
+    await t.button('Copied SHA-256').waitFor();
+    const copied = await t.page.evaluate(() => navigator.clipboard.readText());
+    assert.equal(copied, await t.page.locator('.digests dd').first().textContent());
+    await t.page.getByLabel(/Place ID/).fill('2');
+    await t.button('Look up').click();
+    await t.page.getByRole('heading', { name: 'Place #2' }).waitFor();
+    assert.equal(await t.page.locator('.proof button').textContent(), 'Copy SHA-256', 'a cached place shows Copy, not the last result');
+    assert.notEqual(await t.page.locator('.digests dd').first().textContent(), copied);
     await t.page.getByLabel(/Place ID/).fill('1531');
     await t.button('Look up').click();
     await t.sees('Place #1531');
@@ -281,7 +306,7 @@ const tests = {
     await t.page.getByText('This wallet is not on the list.').first().waitFor();
     assert.ok(await t.button('Claim as individual').isDisabled());
     assert.ok(await t.button('Claim as organisation').isDisabled());
-    await t.sees(/This test release lists one wallet, 0x4e0f…ADbc/);
+    await t.sees('Only 0x4e0fA57Bde726079356537E2F34d671E9F41ADbc can claim, once per group. Anyone can verify a place.');
     await t.flat('not listed at 390');
     await t.shot('not-listed-390');
     await t.page.getByRole('button', { name: /^Wallet 0x/ }).click();
@@ -332,7 +357,91 @@ const tests = {
     const t = await open({ rpc: 'down' });
     await t.sees('Unable to reach Sepolia. Check your connection and try again.', 15_000);
     await t.button('Try again').waitFor();
+    await t.sees('Pick a square to look it up. Claim status unavailable. The place ID field looks up any place.');
+    const label = await t.page.locator('canvas').getAttribute('aria-label');
+    assert.match(label, /Claim status unavailable/);
+    assert.doesNotMatch(label, /Claimed so far/);
     await t.shot('rpc-down');
+    await t.close();
+  },
+
+  async 'a mined claim shows its ID at once and survives a reload while its receipt is verified'() {
+    const t = await open({ account: MEMBER, width: 390, height: 844, hash: '#/place/1' });
+    await t.connect();
+    await t.page.getByText('You can claim one place.').first().waitFor();
+    await mineOff();
+    await t.button('Claim as individual').click();
+    await t.sees('Transaction sent.');
+    // Every read about place 61 waits until released, so verification cannot finish.
+    const release = t.hold(word(61).slice(2));
+    await mineOn();
+    await t.sees('You claimed place #61. Verifying its SHA-256 receipt…', 10_000);
+    await t.page.getByRole('heading', { name: 'Place #61' }).waitFor();
+    assert.equal(await t.pending(), 1, 'the pending record is kept until verification ends');
+    await t.shot('verifying-390');
+    await t.page.reload();
+    await t.page.getByRole('heading', { name: /^Place #/ }).waitFor();
+    assert.equal(await t.pending(), 1, 'a reload during verification keeps the record');
+    release();
+    await t.sees('You claimed place #61.');
+    await t.sees(/The place’s SHA-256 receipt is verified at block/);
+    assert.equal(await t.pending(), 0);
+    await t.close();
+  },
+
+  async 'a failed refresh marks the last read as stale and holds claims until a fresh read'() {
+    const t = await open({ account: MEMBER });
+    await t.connect();
+    await t.page.getByText('You can claim one place.').first().waitFor();
+    assert.equal(await t.page.locator('.checks .ok').count(), 5);
+    const block = (await t.page.getByText(/^Read at block \d+\.$/).textContent()).match(/\d+/)[0];
+    t.net.rpc = 'down';
+    const stale = `Last read at block ${block}. Refresh failed; retrying.`;
+    await t.page.locator('.claim .alert', { hasText: stale }).waitFor({ timeout: 45_000 });
+    await t.page.locator('.deployment .alert', { hasText: stale }).waitFor();
+    await t.page.locator('.map .alert', { hasText: stale }).waitFor();
+    assert.ok(await t.button('Claim as individual').isDisabled());
+    assert.ok(await t.button('Claim as organisation').isDisabled());
+    await t.sees('1,470');
+    await t.shot('stale');
+    t.net.rpc = 'anvil';
+    await t.page.waitForFunction(() => !document.querySelector('.claim .alert'), null, { timeout: 45_000 });
+    await t.page.waitForFunction(() => [...document.querySelectorAll('.group button')].every((b) => !b.disabled), null, { timeout: 45_000 });
+    await t.close();
+  },
+
+  async 'a map pick on a phone brings the place into view and focus'() {
+    const t = await open({ width: 390, height: 844, hash: '#/place/3000' });
+    await t.sees('Receipt verified');
+    await t.page.locator('canvas').scrollIntoViewIfNeeded();
+    const box = await t.page.locator('canvas').boundingBox();
+    await t.page.locator('canvas').click({ position: { x: 5 + (box.width - 10) / 60 * 0.5, y: 5 + (box.height - 10) / 50 * 1.5 } });
+    await t.page.getByRole('heading', { name: 'Place #61' }).waitFor();
+    await t.page.waitForFunction(() => document.activeElement?.id === 'place-title');
+    const top = await t.page.evaluate(() => document.getElementById('place-title').getBoundingClientRect().top);
+    assert.ok(top >= 0 && top < 844, `heading at ${top}px`);
+    await t.close();
+    // On a wide screen with the ticket in view, a pick does not scroll.
+    const wide = await open({ width: 1440, height: 900, hash: '#/place/3000' });
+    await wide.sees('Receipt verified');
+    const before = await wide.page.evaluate(() => scrollY);
+    const map = await wide.page.locator('canvas').boundingBox();
+    await wide.page.mouse.click(map.x + 5 + (map.width - 10) / 60 * 0.5, map.y + 5 + (map.height - 10) / 50 * 1.5);
+    await wide.page.getByRole('heading', { name: 'Place #61' }).waitFor();
+    assert.equal(await wide.page.evaluate(() => scrollY), before);
+    await wide.close();
+  },
+
+  async 'a phone lists a wallet announced by EIP-6963 without window.ethereum'() {
+    const userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148';
+    const t = await open({ account: MEMBER, width: 390, height: 844, userAgent });
+    await t.button('Connect wallet').click();
+    await t.page.getByRole('link', { name: 'Open in MetaMask' }).waitFor();
+    await t.button('Test Wallet').waitFor();
+    assert.equal(await t.button('Browser wallet').count(), 0);
+    await t.shot('sheet-6963-390');
+    await t.button('Test Wallet').click();
+    await t.page.getByText('You can claim one place.').first().waitFor();
     await t.close();
   },
 

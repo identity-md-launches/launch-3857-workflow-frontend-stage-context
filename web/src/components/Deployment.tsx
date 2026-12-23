@@ -1,8 +1,8 @@
 import type { Runtime } from '../config';
 import type { Release } from '../lib/reads';
-import { AddressLink, External } from './ui';
+import { AddressLink, External, staleNote } from './ui';
 
-export function Deployment({ runtime, release }: { runtime: Runtime; release?: Release }) {
+export function Deployment({ runtime, release, failed }: { runtime: Runtime; release?: Release; failed: boolean }) {
   const { network, receipt, address, founder, sourceCommit } = runtime;
   return (
     <section className="deployment" aria-labelledby="deployment-title">
@@ -24,9 +24,9 @@ export function Deployment({ runtime, release }: { runtime: Runtime; release?: R
           <ul className="checks">
             {release.checks.map((c) => <li key={c.label} className={c.ok ? 'ok' : 'bad'}><strong>{c.ok ? 'Pass' : 'Fail'}</strong> {c.label}</li>)}
           </ul>
-          <p className="note">Read at block {String(release.block)}.</p>
+          {failed ? <p className="alert">{staleNote(release.block)}</p> : <p className="note">Read at block {String(release.block)}.</p>}
         </>
-      ) : <p className="note">Waiting for {network.name}…</p>}
+      ) : failed ? <p className="alert">Unable to reach {network.name}. This page retries by itself.</p> : <p className="note">Waiting for {network.name}…</p>}
     </section>
   );
 }

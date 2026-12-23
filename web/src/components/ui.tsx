@@ -1,23 +1,27 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { shortAddress } from '../lib/place';
 
 export function External({ href, children, label }: { href: string; children: ReactNode; label?: string }) {
   return <a href={href} target="_blank" rel="noreferrer" aria-label={label}>{children}</a>;
 }
 
+/** Shown wherever last-known release data stays on screen after a refresh failed. */
+export const staleNote = (block: bigint) => `Last read at block ${block}. Refresh failed; retrying.`;
+
 export function Copy({ value, label }: { value: string; label: string }) {
-  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  // The result belongs to the value it was for, so a control reused for another value reads Copy again at once.
+  const [result, setResult] = useState<{ value: string; copied: boolean } | null>(null);
+  const state = result?.value !== value ? 'idle' : result.copied ? 'copied' : 'failed';
   useEffect(() => {
-    if (state === 'idle') return;
-    const timer = setTimeout(() => setState('idle'), 2000);
+    if (!result) return;
+    const timer = setTimeout(() => setResult(null), 2000);
     return () => clearTimeout(timer);
-  }, [state]);
+  }, [result]);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value);
-      setState('copied');
+      setResult({ value, copied: true });
     } catch {
-      setState('failed');
+      setResult({ value, copied: false });
     }
   };
   return (
@@ -31,8 +35,8 @@ export function Copy({ value, label }: { value: string; label: string }) {
 export function AddressLink({ address, explorer, name, note }: { address: string; explorer: string; name: string; note?: string }) {
   return (
     <span className="address">
-      <External href={`${explorer}/address/${address}`} label={`${name} ${shortAddress(address)} on Etherscan`}>
-        <span className="mono" title={address}>{shortAddress(address)}</span>
+      <External href={`${explorer}/address/${address}`} label={`${name} ${address} on Etherscan`}>
+        <span className="mono break">{address}</span>
       </External>
       <Copy value={address} label={`${name.toLowerCase()} address`} />
       {note && <span className="note">{note}</span>}

@@ -50,8 +50,9 @@ export function WalletControl({ runtime, open, setOpen, switching }: {
 
   // EIP-6963 names each installed extension. The generic row only stands in when discovery found none.
   const named = connectors.some((c) => c.type === 'injected' && c.id !== 'injected');
-  const extensions = connectors.filter((c) => c.type === 'injected' && !(named && c.id === 'injected'));
-  const listed = [...(mobile ? [] : extensions), ...connectors.filter((c) => c.type !== 'injected')];
+  // A phone without window.ethereum has nothing behind the generic row, but a wallet that announced itself still connects.
+  const extensions = connectors.filter((c) => c.type === 'injected' && !((named || mobile) && c.id === 'injected'));
+  const listed = [...extensions, ...connectors.filter((c) => c.type !== 'injected')];
   const label = (c: Connector) => c.id === 'injected' ? 'Browser wallet'
     : c.id === 'coinbaseWalletSDK' && mobile ? 'Coinbase Smart Wallet' : c.name;
   const icon = (c: Connector) => c.icon ?? (c.id === 'coinbaseWalletSDK' ? WALLET_ICONS.coinbase : undefined);
