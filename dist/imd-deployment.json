@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "launchId": "fb2bc9ff-909c-466c-94f0-989b1de5f22e",
+  "chainId": 11155111,
+  "sourceCommit": "c3e8c341ec5fd43904d2578188d3de2cda164eb9",
+  "attestationHash": "75c86294747455a872f77d306632c638744f5c72faedb9ac2e12e3547d0e29d7",
+  "contracts": [
+    {
+      "name": "Place",
+      "address": "0x55353bd27aa85f6a925217e4deb8588caaa0ccfd",
+      "abiHash": "5864bfe170fc0df44d857766a5818d5940db2a02bb0fac0c043d8943c9d0d24e",
+      "abiPath": "abi/Place.json"
+    }
+  ],
+  "assets": [
+    {
+      "path": "abi/Place.json",
+      "sha256": "3a320e3b47f5977627a9bcaa1a768e438a752fb279d97f2ef184d841abf365bd"
+    },
+    {
+      "path": "assets/ccip-DT1IkZ9W.js",
+      "sha256": "8d8007e81ee2dc25e9d38695ecfdc095bd928c64750d7fff64b86e509e30b7af"
+    },
+    {
+      "path": "assets/dist-bQQmwyL0.js",
+      "sha256": "500d54f4c6e7d365246488e16570bc76897f69a2a2b6c1d2a2cf268a27873e4e"
+    },
+    {
+      "path": "assets/dm-mono-latin-400-normal-4GdczIuU.woff2",
+      "sha256": "e1896b13b2b1bb112fac2f9571bd6c40e118746e77a4511edbf43fbb41bf3e1e"
+    },
+    {
+      "path": "assets/index-B-GeCIUh.css",
+      "sha256": "f0205efa58abb7647d846534033e6a8794b43faf9cb3089bceee05cca86b3906"
+    },
+    {
+      "path": "assets/index-B-c2c-lC.js",
+      "sha256": "023fe2ed1553cc3dbc97c3ff9808d048997dbd17d903ef92aee1bcd23faa88e3"
+    },
+    {
+      "path": "assets/rolldown-runtime-BLXQ4ufn.js",
+      "sha256": "a48dc314a578fa826f7bf2a99d74dd7a1459021e1a723eaf44bf290ec0e676d6"
+    },
+    {
+      "path": "assets/schibsted-grotesk-latin-wght-normal-Bb8VGrTG.woff2",
+      "sha256": "4c8b93f431d462c696e12b9d6a033feb3394d36e66e781357c496b95d8a75e05"
+    },
+    {
+      "path": "deployment-receipt.json",
+      "sha256": "6f8b90bded287ddf6e737c2e239e5a82a385a466d4afcc781a08b1880c843e57"
+    },
+    {
+      "path": "favicon.svg",
+      "sha256": "e239ffd7df0d28b0506ab697cd5df97d52cd5245fa58d1c88cceab25130ca86d"
+    },
+    {
+      "path": "index.html",
+      "sha256": "c8be0ed2bc453cd7331c58d6be894d7e38b42651c37541d3584de724b74b7fa4"
+    },
+    {
+      "path": "og.png",
+      "sha256": "8895c54e8b4dd7c254ccbc3788d44ca01de88486bcae65274fb3fa27108d2fe0"
+    },
+    {
+      "path": "proofs.json",
+      "sha256": "ce73bac6aed47ac3396733903f9d6910c6602343ff3044d53774a2e8c3820a7c"
+    }
+  ],
+  "network": {
+    "chainId": 11155111,
+    "name": "Sepolia",
+    "testnet": true,
+    "rpcUrls": [
+      "https://ethereum-sepolia-rpc.publicnode.com",
+      "https://rpc.sepolia.ethpandaops.io",
+      "https://sepolia.rpc.sentio.xyz"
+    ],
+    "explorer": "https://sepolia.etherscan.io",
+    "nativeCurrency": {
+      "name": "Sepolia Ether",
+      "symbol": "ETH",
+      "decimals": 18
+    },
+    "faucets": [
+      "https://cloud.google.com/application/web3/faucet/ethereum/sepolia",
+      "https://www.alchemy.com/faucets/ethereum-sepolia"
+    ],
+    "uniswapV4": {
+      "poolManager": "0xe03a1074c86cfedd5c142c4f04f1a1536e203543",
+      "universalRouter": "0x3a9d48ab9751398bbfa63ad67599bb04e4bdf98b",
+      "quoter": "0x61b3f2011a92d183c7dbadbda940a7555ccf9227",
+      "stateView": "0xe1dd9c3fa50edb962e442f60dfbc432e24537e4c",
+      "positionManager": "0x429ba70129df741b2ca2a85bc3a2a3328e5c09b4",
+      "permit2": "0x000000000022d473030f116ddee9f6b43ac78ba3"
+    }
+  },
+  "walletAddChain": {
+    "chainId": "0xaa36a7",
+    "chainName": "Sepolia",
+    "rpcUrls": [
+      "https://ethereum-sepolia-rpc.publicnode.com",
+      "https://rpc.sepolia.ethpandaops.io",
+      "https://sepolia.rpc.sentio.xyz"
+    ],
+    "nativeCurrency": {
+      "name": "Sepolia Ether",
+      "symbol": "ETH",
+      "decimals": 18
+    },
+    "blockExplorerUrls": [
+      "https://sepolia.etherscan.io"
+    ]
+  }
+}
